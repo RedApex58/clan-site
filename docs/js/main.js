@@ -1,4 +1,4 @@
-const { API, SPECIES, SPECIES_KEYS } = window;
+const { API, SPECIES_KEYS } = window;
 
 // ---------- Модалка входа ----------
 function openLoginModal() {
@@ -25,7 +25,7 @@ window.openEditModal = function (player) {
       row.innerHTML = `
         <select data-i="${i}" data-f="species">
           ${SPECIES_KEYS.map(k =>
-            `<option value="${k}" ${p.species === k ? "selected" : ""}>${SPECIES[k].name}</option>`
+            `<option value="${k}" ${p.species === k ? "selected" : ""}>${window.SPECIES[k].name}</option>`
           ).join("")}
         </select>
         <input type="number" min="1" max="999" value="${p.level}" data-i="${i}" data-f="level">
