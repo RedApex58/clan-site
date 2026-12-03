@@ -1,0 +1,188 @@
+// ===== Конфиг =====
+const PLAYERS = [
+  { id: "p1",  name: "RedWings58" },
+  { id: "p2",  name: "Maks_na_telege" },
+  { id: "p3",  name: "Aleksandr145666" },
+  { id: "p4",  name: "AjaxSpace" },
+  { id: "p5",  name: "EremoWM" },
+  { id: "p6",  name: "dramxa" },
+  { id: "p7",  name: "insomnia688" },
+  { id: "p8",  name: "fokandrey1987" },
+  { id: "p9",  name: "V_talic" },
+  { id: "p10", name: "Ataslik" },
+];
+
+const SPECIES = ["warrior","ranger","mystic","support","protector"];
+const STATUSES = ["free","resting","training"];
+const MAX_PENGUINS = 10;
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 дней
+const ALLOWED_ORIGIN = "https://<ТВОЙ_НИК>.github.io"; // ← заменить позже
+
+// ===== Утилиты =====
+const enc = new TextEncoder();
+
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", enc.encode(str));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function hmacSign(secret, data) {
+  const key = await crypto.subtle.importKey(
+    "raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(data));
+  return btoa(String.fromCharCode(...new Uint8Array(sig)))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function b64urlDecode(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return atob(s);
+}
+
+async function issueToken(env, pid) {
+  const payload = JSON.stringify({ pid, exp: Date.now() + TOKEN_TTL_MS });
+  const p64 = btoa(payload).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const sig = await hmacSign(env.JWT_SECRET, p64);
+  return `${p64}.${sig}`;
+}
+
+async function verifyToken(env, token) {
+  if (!token || !token.includes(".")) return null;
+  const [p64, sig] = token.split(".");
+  const expected = await hmacSign(env.JWT_SECRET, p64);
+  if (sig !== expected) return null;
+  try {
+    const payload = JSON.parse(b64urlDecode(p64));
+    if (typeof payload.exp !== "number" || payload.exp < Date.now()) return null;
+    if (!PLAYERS.find(p => p.id === payload.pid)) return null;
+    return payload;
+  } catch { return null; }
+}
+
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+  };
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", ...corsHeaders() },
+  });
+}
+
+// ===== Валидация =====
+function validatePenguins(penguins) {
+  if (!Array.isArray(penguins)) return "penguins must be array";
+  if (penguins.length > MAX_PENGUINS) return `max ${MAX_PENGUINS} penguins`;
+  const seenUids = new Set();
+  for (const p of penguins) {
+    if (!p || typeof p !== "object") return "bad penguin";
+    if (typeof p.uid !== "string" || p.uid.length < 1 || p.uid.length > 32) return "bad uid";
+    if (seenUids.has(p.uid)) return "duplicate uid";
+    seenUids.add(p.uid);
+    if (!SPECIES.includes(p.species)) return "bad species";
+    if (!Number.isInteger(p.level) || p.level < 1 || p.level > 999) return "bad level";
+    if (!STATUSES.includes(p.status)) return "bad status";
+    if (p.status !== "free") {
+      if (typeof p.until !== "number" || !isFinite(p.until)) return "bad until";
+    }
+  }
+  return null;
+}
+
+function sanitizePenguins(penguins) {
+  return penguins.map(p => ({
+    uid: String(p.uid).slice(0, 32),
+    species: p.species,
+    level: p.level,
+    status: p.status,
+    ...(p.status !== "free" ? { until: p.until } : {}),
+  }));
+}
+
+// ===== Роутер =====
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders() });
+    }
+
+    try {
+      // GET /api/players
+      if (request.method === "GET" && path === "/api/players") {
+        const out = [];
+        for (const pl of PLAYERS) {
+          const raw = await env.CLAN_KV.get(`player:${pl.id}`);
+          let penguins = [];
+          if (raw) {
+            try { penguins = JSON.parse(raw).penguins || []; } catch {}
+          }
+          out.push({ id: pl.id, name: pl.name, penguins });
+        }
+        return json(out);
+      }
+
+      // POST /api/login
+      if (request.method === "POST" && path === "/api/login") {
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body.playerId !== "string" || typeof body.code !== "string") {
+          return json({ error: "bad request" }, 400);
+        }
+        const player = PLAYERS.find(p => p.id === body.playerId);
+        if (!player) return json({ error: "invalid credentials" }, 401);
+
+        const storedHash = env[`CODE_HASH_${player.id.toUpperCase()}`];
+        if (!storedHash) return json({ error: "invalid credentials" }, 401);
+
+        const calcHash = await sha256Hex(env.SALT + body.code);
+        if (calcHash !== storedHash) return json({ error: "invalid credentials" }, 401);
+
+        const token = await issueToken(env, player.id);
+        return json({ token, playerId: player.id });
+      }
+
+      // POST /api/players/:id
+      const m = path.match(/^\/api\/players\/(p\d{1,2})$/);
+      if (request.method === "POST" && m) {
+        const playerId = m[1];
+        if (!PLAYERS.find(p => p.id === playerId)) return json({ error: "not found" }, 404);
+
+        const auth = request.headers.get("Authorization") || "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+        const payload = await verifyToken(env, token);
+        if (!payload) return json({ error: "unauthorized" }, 401);
+        if (payload.pid !== playerId) return json({ error: "forbidden" }, 403);
+
+        const text = await request.text();
+        if (text.length > 32 * 1024) return json({ error: "too large" }, 413);
+        let body;
+        try { body = JSON.parse(text); } catch { return json({ error: "bad json" }, 400); }
+
+        const err = validatePenguins(body.penguins);
+        if (err) return json({ error: err }, 400);
+
+        const clean = {
+          id: playerId,
+          name: PLAYERS.find(p => p.id === playerId).name,
+          penguins: sanitizePenguins(body.penguins),
+        };
+        await env.CLAN_KV.put(`player:${playerId}`, JSON.stringify(clean));
+        return json(clean);
+      }
+
+      return json({ error: "not found" }, 404);
+    } catch (e) {
+      return json({ error: "server error", detail: String(e) }, 500);
+    }
+  },
+};

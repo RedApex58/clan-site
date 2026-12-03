@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Клан</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Клан</h1>
+    <button id="login-btn">Войти</button>
+  </header>
+
+  <main id="players"></main>
+
+  <div id="edit-modal" class="modal hidden">
+    <div class="modal-content">
+      <h2>Редактирование</h2>
+      <div id="edit-body"></div>
+      <div class="modal-actions">
+        <button id="edit-cancel">Отмена</button>
+        <button id="edit-save">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/species.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

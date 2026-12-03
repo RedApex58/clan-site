@@ -1,0 +1,7 @@
+name = "clan-api"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[[kv_namespaces]]
+binding = "CLAN_KV"
+id = "ecbfac30aef94322b41a169bda258f50"
