@@ -12,7 +12,9 @@ function statusLabel(p) {
   if (p.status === "free") return { text: "Свободен", cls: "free" };
   const left = p.until - Date.now();
   if (left <= 0) return { text: "Свободен", cls: "free" };
-  const base = p.status === "resting" ? "Отдыхает" : "На тренировке";
+  let base = "Отдыхает";
+  if (p.status === "training") base = "На тренировке";
+  else if (p.status === "busy") base = "В рейде";
   return { text: `${base} · ${fmt(left)}`, cls: p.status, until: p.until };
 }
 
@@ -95,8 +97,10 @@ setInterval(() => {
       el.className = "status free";
       el.removeAttribute("data-until");
     } else {
-      const isResting = el.classList.contains("resting");
-      el.textContent = `${isResting ? "Отдыхает" : "На тренировке"} · ${fmt(left)}`;
+      let base = "Отдыхает";
+      if (el.classList.contains("training")) base = "На тренировке";
+      else if (el.classList.contains("busy")) base = "В рейде";
+      el.textContent = `${base} · ${fmt(left)}`;
     }
   });
 }, 1000);

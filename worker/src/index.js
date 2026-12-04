@@ -13,7 +13,7 @@ const PLAYERS = [
 ];
 
 const SPECIES = ["warrior","ranger","mystic","support","protector"];
-const STATUSES = ["free","resting","training"];
+const STATUSES = ["free","resting","training","busy"];
 const MAX_PENGUINS = 10;
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 дней
 const ALLOWED_ORIGIN = "https://redapex58.github.io"; // ← заменить позже

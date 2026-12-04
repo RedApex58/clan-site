@@ -110,6 +110,7 @@ body {
 .status.free     { background: #2e7d32; }
 .status.resting  { background: #b8860b; }
 .status.training { background: #1565c0; }
+.status.busy     { background: #6a1b9a; }
 
 .empty { opacity: .6; font-size: 13px; }
 .error { color: #ff8080; padding: 20px; }
