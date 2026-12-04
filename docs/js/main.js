@@ -153,8 +153,10 @@ window.openEditModal = function (player) {
 // ---------- Инициализация ----------
 async function init() {
   try {
-    const players = await API.loadPlayers();
-    window.renderPlayers(players);
+    const state = await API.loadState();
+    window.PLAYERS_CACHE = state.players;
+    window.renderPlayers(state.players, state.raids);
+    renderAdminPanel(state.raids);
   } catch (e) {
     document.getElementById("players").innerHTML =
       `<div class="error">${e.message}</div>`;
