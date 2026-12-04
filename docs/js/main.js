@@ -2,7 +2,7 @@ const { API, SPECIES_KEYS, MODEL_KEYS, RARITY_KEYS } = window;
 
 // ---------- Модалка входа ----------
 function openLoginModal() {
-  const pid = prompt("Твой id игрока (p1..p10):");
+  const pid = prompt("Твой id игрока (p1..p10) или admin:");
   if (!pid) return;
   const code = prompt("Код (5 цифр):");
   if (!code) return;

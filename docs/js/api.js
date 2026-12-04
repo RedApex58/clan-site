@@ -5,24 +5,27 @@ const PID_KEY   = "clan_pid";
 window.API = {
   getToken() { return localStorage.getItem(TOKEN_KEY); },
   getPid()   { return localStorage.getItem(PID_KEY); },
+getRole() { return localStorage.getItem("clan_role") || "player"; },
+isAdmin() { return this.getRole() === "admin"; },
   isLoggedIn() { return !!this.getToken(); },
-  logout() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(PID_KEY);
-  },
-
-  async login(playerId, code) {
-    const r = await fetch(`${API_BASE}/api/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ playerId, code }),
-    });
-    if (!r.ok) throw new Error("Неверный код");
-    const data = await r.json();
-    localStorage.setItem(TOKEN_KEY, data.token);
-    localStorage.setItem(PID_KEY, data.playerId);
-    return data;
-  },
+logout() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(PID_KEY);
+  localStorage.removeItem("clan_role");
+},
+ async login(playerId, code) {
+  const r = await fetch(`${API_BASE}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ playerId, code }),
+  });
+  if (!r.ok) throw new Error("Неверный код");
+  const data = await r.json();
+  localStorage.setItem(TOKEN_KEY, data.token);
+  localStorage.setItem(PID_KEY, data.playerId);
+  localStorage.setItem("clan_role", data.role || "player");
+  return data;
+},
 
   async loadPlayers() {
     const r = await fetch(`${API_BASE}/api/players`);

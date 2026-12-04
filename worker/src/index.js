@@ -56,7 +56,7 @@ async function verifyToken(env, token) {
   try {
     const payload = JSON.parse(b64urlDecode(p64));
     if (typeof payload.exp !== "number" || payload.exp < Date.now()) return null;
-    if (!PLAYERS.find(p => p.id === payload.pid)) return null;
+    if (payload.pid !== "admin" && !PLAYERS.find(p => p.id === payload.pid)) return null;
     return payload;
   } catch { return null; }
 }
@@ -102,7 +102,7 @@ function validatePenguins(penguins) {
       if (typeof p.until !== "number" || !isFinite(p.until)) return "bad until";
     }
     // Новые поля — необязательные
-    if (p.model !== undefined && p.model !== "" && !MODELS.includes(p.model)) return "bad model";
+    if (p.model !== undefined && p.model !== null && p.model !== "" && !MODELS.includes(p.model)) return "bad model";
     if (p.rarity !== undefined && !RARITIES.includes(p.rarity)) return "bad rarity";
   }
   return null;
@@ -146,23 +146,35 @@ export default {
       }
 
       // POST /api/login
-      if (request.method === "POST" && path === "/api/login") {
-        const body = await request.json().catch(() => null);
-        if (!body || typeof body.playerId !== "string" || typeof body.code !== "string") {
-          return json({ error: "bad request" }, 400);
-        }
-        const player = PLAYERS.find(p => p.id === body.playerId);
-        if (!player) return json({ error: "invalid credentials" }, 401);
+if (request.method === "POST" && path === "/api/login") {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.playerId !== "string" || typeof body.code !== "string") {
+    return json({ error: "bad request" }, 400);
+  }
 
-        const storedHash = env[`CODE_HASH_${player.id.toUpperCase()}`];
-        if (!storedHash) return json({ error: "invalid credentials" }, 401);
+  // Вход админа: playerId === "admin", код = код p1 (60120)
+  if (body.playerId === "admin") {
+    const adminHash = env.CODE_HASH_P1;
+    if (!adminHash) return json({ error: "invalid credentials" }, 401);
+    const calcHash = await sha256Hex(env.SALT + body.code);
+    if (calcHash !== adminHash) return json({ error: "invalid credentials" }, 401);
+    const token = await issueToken(env, "admin");
+    return json({ token, playerId: "admin", role: "admin" });
+  }
 
-        const calcHash = await sha256Hex(env.SALT + body.code);
-        if (calcHash !== storedHash) return json({ error: "invalid credentials" }, 401);
+  // Обычный вход игрока
+  const player = PLAYERS.find(p => p.id === body.playerId);
+  if (!player) return json({ error: "invalid credentials" }, 401);
 
-        const token = await issueToken(env, player.id);
-        return json({ token, playerId: player.id });
-      }
+  const storedHash = env[`CODE_HASH_${player.id.toUpperCase()}`];
+  if (!storedHash) return json({ error: "invalid credentials" }, 401);
+
+  const calcHash = await sha256Hex(env.SALT + body.code);
+  if (calcHash !== storedHash) return json({ error: "invalid credentials" }, 401);
+
+  const token = await issueToken(env, player.id);
+  return json({ token, playerId: player.id, role: "player" });
+}
 
       // POST /api/players/:id
       const m = path.match(/^\/api\/players\/(p\d{1,2})$/);
@@ -174,7 +186,9 @@ export default {
         const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
         const payload = await verifyToken(env, token);
         if (!payload) return json({ error: "unauthorized" }, 401);
-        if (payload.pid !== playerId) return json({ error: "forbidden" }, 403);
+        if (payload.pid !== "admin" && payload.pid !== playerId) {
+  return json({ error: "forbidden" }, 403);
+}
 
         const text = await request.text();
         if (text.length > 32 * 1024) return json({ error: "too large" }, 413);

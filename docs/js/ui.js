@@ -64,14 +64,15 @@ window.renderPlayers = function (players) {
     header.className = "player-header";
     header.innerHTML = `<span class="player-name">${pl.name}</span>`;
 
-    if (loggedIn && myPid === pl.id) {
-      const btn = document.createElement("button");
-      btn.className = "edit-btn";
-      btn.textContent = "✎";
-      btn.title = "Редактировать";
-      btn.onclick = () => window.openEditModal(pl);
-      header.appendChild(btn);
-    }
+  const canEdit = loggedIn && (myPid === pl.id || window.API.isAdmin());
+if (canEdit) {
+  const btn = document.createElement("button");
+  btn.className = "edit-btn";
+  btn.textContent = "✎";
+  btn.title = "Редактировать";
+  btn.onclick = () => window.openEditModal(pl);
+  header.appendChild(btn);
+}
     row.appendChild(header);
 
     const grid = document.createElement("div");
