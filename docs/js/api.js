@@ -32,6 +32,29 @@ logout() {
     if (!r.ok) throw new Error("Не удалось загрузить данные");
     return r.json();
   },
+async loadState() {
+  const r = await fetch(`${API_BASE}/api/state`);
+  if (!r.ok) throw new Error("Не удалось загрузить данные");
+  return r.json();
+},
+
+async createRaid(members, hours, minutes) {
+  const r = await fetch(`${API_BASE}/api/raids`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${this.getToken()}`,
+    },
+    body: JSON.stringify({ members, hours, minutes }),
+  });
+  if (r.status === 401) { this.logout(); throw new Error("Сессия истекла"); }
+  if (r.status === 403) throw new Error("Нет прав (нужен админ)");
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(e.error || "Ошибка создания рейда");
+  }
+  return r.json();
+},
 
   async save(playerId, penguins) {
     const r = await fetch(`${API_BASE}/api/players/${playerId}`, {

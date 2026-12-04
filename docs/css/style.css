@@ -159,3 +159,72 @@ body {
   margin-top: 16px;
 }
 .modal-actions button { padding: 8px 16px; cursor: pointer; }
+/* ===== Админ-панель ===== */
+.admin-panel {
+  max-width: 1100px;
+  margin: 16px auto 0;
+  padding: 12px 16px;
+  background: rgba(106, 27, 154, .35);
+  border: 1px solid rgba(186, 104, 200, .5);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+}
+.admin-panel.hidden { display: none; }
+.admin-title {
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: .9;
+}
+.raid-new {
+  background: #6a1b9a;
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 14px;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.raid-new:hover { background: #7b1fa2; }
+.raid-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.raid-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  background: rgba(0, 0, 0, .3);
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.raid-id { font-family: monospace; opacity: .7; }
+.raid-members { flex: 1; }
+.raid-left { font-weight: 700; color: #ce93d8; }
+.raid-empty { font-size: 13px; opacity: .6; margin-top: 4px; }
+
+/* ===== Модалка рейда ===== */
+.raid-duration {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.raid-duration input {
+  width: 70px;
+  padding: 4px;
+  margin: 0 4px;
+}
+.raid-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.raid-player {
+  min-width: 160px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.raid-row select {
+  flex: 1;
+  padding: 4px;
+}

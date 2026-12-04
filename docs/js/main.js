@@ -169,5 +169,126 @@ async function init() {
     loginBtn.onclick = openLoginModal;
   }
 }
+// ---------- Админ-панель: активные рейды + кнопка «Новый рейд» ----------
+function renderAdminPanel(raids) {
+  const panel = document.getElementById("admin-panel");
+  if (!panel) return;
+  if (!API.isAdmin()) {
+    panel.classList.add("hidden");
+    panel.innerHTML = "";
+    return;
+  }
+  panel.classList.remove("hidden");
 
+  const now = Date.now();
+  const active = (raids || []).filter(r => r.until > now);
+
+  let html = `<div class="admin-title">Админ-панель</div>`;
+  html += `<button id="new-raid-btn" class="raid-new">+ Новый рейд</button>`;
+
+  if (active.length) {
+    html += `<div class="raid-list">`;
+    for (const r of active) {
+      const left = r.until - now;
+      const membersText = r.members.map(m => {
+        const pl = (window.PLAYERS_CACHE || []).find(x => x.id === m.playerId);
+        return pl ? pl.name : m.playerId;
+      }).join(", ");
+      html += `<div class="raid-item">
+        <span class="raid-id">${r.id}</span>
+        <span class="raid-members">${membersText}</span>
+        <span class="raid-left">${fmt(left)}</span>
+      </div>`;
+    }
+    html += `</div>`;
+  } else {
+    html += `<div class="raid-empty">Активных рейдов нет</div>`;
+  }
+
+  panel.innerHTML = html;
+
+  document.getElementById("new-raid-btn").onclick = () => openRaidModal();
+}
+
+// ---------- Модалка создания рейда ----------
+async function openRaidModal() {
+  const modal = document.getElementById("raid-modal");
+  const body = document.getElementById("raid-body");
+
+  // Загружаем актуальное состояние (игроки + рейды)
+  let state;
+  try {
+    state = await API.loadState();
+  } catch (e) {
+    alert("Не удалось загрузить данные: " + e.message);
+    return;
+  }
+  window.PLAYERS_CACHE = state.players;
+
+  const now = Date.now();
+  const busyUids = new Set();
+  for (const raid of (state.raids || [])) {
+    if (raid.until <= now) continue;
+    for (const mem of raid.members) busyUids.add(`${mem.playerId}:${mem.uid}`);
+  }
+
+  body.innerHTML = "";
+  for (const pl of state.players) {
+    const row = document.createElement("div");
+    row.className = "raid-row";
+    row.innerHTML = `<div class="raid-player">${pl.name}</div>`;
+
+    const select = document.createElement("select");
+    select.dataset.playerId = pl.id;
+    select.innerHTML = `<option value="">— не участвует —</option>`;
+
+    for (const p of pl.penguins) {
+      const key = `${pl.id}:${p.uid}`;
+      if (busyUids.has(key)) continue; // уже в рейде — пропускаем
+      const modelName = p.model && window.MODELS[p.model] ? window.MODELS[p.model].name : "?";
+      const opt = document.createElement("option");
+      opt.value = p.uid;
+      opt.textContent = `${modelName} · LVL ${p.level}`;
+      select.appendChild(opt);
+    }
+
+    if (select.options.length <= 1) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "— нет свободных пингвинов —";
+      opt.disabled = true;
+      select.appendChild(opt);
+    }
+
+    row.appendChild(select);
+    body.appendChild(row);
+  }
+
+  modal.classList.remove("hidden");
+
+  document.getElementById("raid-cancel").onclick = () => modal.classList.add("hidden");
+  document.getElementById("raid-create").onclick = async () => {
+    const members = [];
+    body.querySelectorAll("select[data-player-id]").forEach(sel => {
+      if (sel.value) members.push({ playerId: sel.dataset.playerId, uid: sel.value });
+    });
+    if (!members.length) {
+      alert("Выбери хотя бы одного пингвина");
+      return;
+    }
+    const h = parseInt(document.getElementById("raid-hours").value) || 0;
+    const m = parseInt(document.getElementById("raid-minutes").value) || 0;
+    if (h <= 0 && m <= 0) {
+      alert("Укажи длительность больше 0");
+      return;
+    }
+    try {
+      await API.createRaid(members, h, m);
+      modal.classList.add("hidden");
+      init();
+    } catch (e) {
+      alert(e.message);
+    }
+  };
+}
 init();

@@ -11,6 +11,7 @@
     <h1>Клан</h1>
     <button id="login-btn">Войти</button>
   </header>
+  <div id="admin-panel" class="admin-panel hidden"></div>
 
   <main id="players"></main>
 
@@ -21,6 +22,22 @@
       <div class="modal-actions">
         <button id="edit-cancel">Отмена</button>
         <button id="edit-save">Сохранить</button>
+      </div>
+    </div>
+  </div>
+  <!-- Модалка создания рейда -->
+  <div id="raid-modal" class="modal hidden">
+    <div class="modal-content">
+      <h2>Новый рейд</h2>
+      <div class="raid-duration">
+        Длительность:
+        <input type="number" id="raid-hours" min="0" max="999" value="1"> ч
+        <input type="number" id="raid-minutes" min="0" max="59" value="0"> мин
+      </div>
+      <div id="raid-body"></div>
+      <div class="modal-actions">
+        <button id="raid-cancel">Отмена</button>
+        <button id="raid-create">Отправить в рейд</button>
       </div>
     </div>
   </div>

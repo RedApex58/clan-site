@@ -131,19 +131,38 @@ export default {
     }
 
     try {
-      // GET /api/players
-      if (request.method === "GET" && path === "/api/players") {
-        const out = [];
-        for (const pl of PLAYERS) {
-          const raw = await env.CLAN_KV.get(`player:${pl.id}`);
-          let penguins = [];
-          if (raw) {
-            try { penguins = JSON.parse(raw).penguins || []; } catch {}
-          }
-          out.push({ id: pl.id, name: pl.name, penguins });
-        }
-        return json(out);
-      }
+      // GET /api/players (оставляем для совместимости)
+if (request.method === "GET" && path === "/api/players") {
+  const out = [];
+  for (const pl of PLAYERS) {
+    const raw = await env.CLAN_KV.get(`player:${pl.id}`);
+    let penguins = [];
+    if (raw) {
+      try { penguins = JSON.parse(raw).penguins || []; } catch {}
+    }
+    out.push({ id: pl.id, name: pl.name, penguins });
+  }
+  return json(out);
+}
+
+// GET /api/state — игроки + рейды
+if (request.method === "GET" && path === "/api/state") {
+  const players = [];
+  for (const pl of PLAYERS) {
+    const raw = await env.CLAN_KV.get(`player:${pl.id}`);
+    let penguins = [];
+    if (raw) {
+      try { penguins = JSON.parse(raw).penguins || []; } catch {}
+    }
+    players.push({ id: pl.id, name: pl.name, penguins });
+  }
+  const raidsRaw = await env.CLAN_KV.get("raids");
+  let raids = [];
+  if (raidsRaw) {
+    try { raids = JSON.parse(raidsRaw) || []; } catch {}
+  }
+  return json({ players, raids });
+}
 
       // POST /api/login
 if (request.method === "POST" && path === "/api/login") {
@@ -176,7 +195,7 @@ if (request.method === "POST" && path === "/api/login") {
   return json({ token, playerId: player.id, role: "player" });
 }
 
-      // POST /api/players/:id
+            // POST /api/players/:id
       const m = path.match(/^\/api\/players\/(p\d{1,2})$/);
       if (request.method === "POST" && m) {
         const playerId = m[1];
@@ -187,8 +206,8 @@ if (request.method === "POST" && path === "/api/login") {
         const payload = await verifyToken(env, token);
         if (!payload) return json({ error: "unauthorized" }, 401);
         if (payload.pid !== "admin" && payload.pid !== playerId) {
-  return json({ error: "forbidden" }, 403);
-}
+          return json({ error: "forbidden" }, 403);
+        }
 
         const text = await request.text();
         if (text.length > 32 * 1024) return json({ error: "too large" }, 413);
@@ -205,6 +224,66 @@ if (request.method === "POST" && path === "/api/login") {
         };
         await env.CLAN_KV.put(`player:${playerId}`, JSON.stringify(clean));
         return json(clean);
+      }
+
+      // POST /api/raids — создать рейд (только админ)
+      if (request.method === "POST" && path === "/api/raids") {
+        const auth = request.headers.get("Authorization") || "";
+        const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+        const payload = await verifyToken(env, token);
+        if (!payload) return json({ error: "unauthorized" }, 401);
+        if (payload.pid !== "admin") return json({ error: "forbidden" }, 403);
+
+        const text = await request.text();
+        if (text.length > 32 * 1024) return json({ error: "too large" }, 413);
+        let body;
+        try { body = JSON.parse(text); } catch { return json({ error: "bad json" }, 400); }
+
+        const { members, hours, minutes } = body;
+        if (!Array.isArray(members) || members.length === 0) {
+          return json({ error: "members required" }, 400);
+        }
+        if (!Number.isInteger(hours) || hours < 0 || hours > 999) {
+          return json({ error: "bad hours" }, 400);
+        }
+        if (!Number.isInteger(minutes) || minutes < 0 || minutes > 59) {
+          return json({ error: "bad minutes" }, 400);
+        }
+        const totalMs = (hours * 60 + minutes) * 60000;
+        if (totalMs <= 0) return json({ error: "duration must be > 0" }, 400);
+
+        const seenPlayers = new Set();
+        for (const mem of members) {
+          if (!mem || typeof mem.playerId !== "string" || typeof mem.uid !== "string") {
+            return json({ error: "bad member" }, 400);
+          }
+          if (!PLAYERS.find(p => p.id === mem.playerId)) {
+            return json({ error: "bad playerId" }, 400);
+          }
+          if (seenPlayers.has(mem.playerId)) {
+            return json({ error: "duplicate player in raid" }, 400);
+          }
+          seenPlayers.add(mem.playerId);
+        }
+
+        const raid = {
+          id: "r_" + crypto.randomUUID().slice(0, 8),
+          createdAt: Date.now(),
+          until: Date.now() + totalMs,
+          members: members.map(mem => ({ playerId: mem.playerId, uid: mem.uid })),
+        };
+
+        const raidsRaw = await env.CLAN_KV.get("raids");
+        let raids = [];
+        if (raidsRaw) {
+          try { raids = JSON.parse(raidsRaw) || []; } catch {}
+        }
+        const now = Date.now();
+        raids = raids.filter(r => r.until > now);
+        raids.push(raid);
+        await env.CLAN_KV.put("raids", JSON.stringify(raids));
+
+        return json(raid);
       }
 
       return json({ error: "not found" }, 404);

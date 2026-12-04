@@ -18,11 +18,23 @@ function statusLabel(p) {
   return { text: `${base} · ${fmt(left)}`, cls: p.status, until: p.until };
 }
 
-function renderPenguin(p) {
+function renderPenguin(p, raidInfo) {
   const model = MODELS[p.model] || null;
   const species = SPECIES[p.species] || { name: p.species || "?" };
   const rarity = RARITIES[p.rarity] || RARITIES.common;
-  const st = statusLabel(p);
+
+  // Если пингвин в рейде — статус busy с until рейда
+  let st;
+  if (raidInfo) {
+    const left = raidInfo.until - Date.now();
+    if (left > 0) {
+      st = { text: `В рейде · ${fmt(left)}`, cls: "busy", until: raidInfo.until };
+    } else {
+      st = statusLabel(p);
+    }
+  } else {
+    st = statusLabel(p);
+  }
 
   const el = document.createElement("div");
   el.className = "penguin";
@@ -49,11 +61,21 @@ function renderPenguin(p) {
   return el;
 }
 
-window.renderPlayers = function (players) {
+window.renderPlayers = function (players, raids) {
   const root = document.getElementById("players");
   root.innerHTML = "";
   const myPid = window.API.getPid();
   const loggedIn = window.API.isLoggedIn();
+
+  // Индекс: "playerId:uid" → raid (только активные рейды)
+  const raidIndex = new Map();
+  const now = Date.now();
+  for (const raid of (raids || [])) {
+    if (raid.until <= now) continue;
+    for (const mem of raid.members) {
+      raidIndex.set(`${mem.playerId}:${mem.uid}`, raid);
+    }
+  }
 
   for (const pl of players) {
     const row = document.createElement("div");
@@ -64,15 +86,15 @@ window.renderPlayers = function (players) {
     header.className = "player-header";
     header.innerHTML = `<span class="player-name">${pl.name}</span>`;
 
-  const canEdit = loggedIn && (myPid === pl.id || window.API.isAdmin());
-if (canEdit) {
-  const btn = document.createElement("button");
-  btn.className = "edit-btn";
-  btn.textContent = "✎";
-  btn.title = "Редактировать";
-  btn.onclick = () => window.openEditModal(pl);
-  header.appendChild(btn);
-}
+    const canEdit = loggedIn && (myPid === pl.id || window.API.isAdmin());
+    if (canEdit) {
+      const btn = document.createElement("button");
+      btn.className = "edit-btn";
+      btn.textContent = "✎";
+      btn.title = "Редактировать";
+      btn.onclick = () => window.openEditModal(pl, raidIndex);
+      header.appendChild(btn);
+    }
     row.appendChild(header);
 
     const grid = document.createElement("div");
@@ -80,7 +102,10 @@ if (canEdit) {
     if (!pl.penguins.length) {
       grid.innerHTML = `<span class="empty">Нет пингвинов</span>`;
     } else {
-      for (const p of pl.penguins) grid.appendChild(renderPenguin(p));
+      for (const p of pl.penguins) {
+        const raid = raidIndex.get(`${pl.id}:${p.uid}`);
+        grid.appendChild(renderPenguin(p, raid));
+      }
     }
     row.appendChild(grid);
     root.appendChild(row);
