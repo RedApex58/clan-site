@@ -1,4 +1,4 @@
-const { SPECIES } = window;
+const { SPECIES, MODELS, RARITIES } = window;
 
 function fmt(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -17,12 +17,30 @@ function statusLabel(p) {
 }
 
 function renderPenguin(p) {
-  const sp = SPECIES[p.species] || { name: p.species, icon: "" };
+  const model = MODELS[p.model] || null;
+  const species = SPECIES[p.species] || { name: p.species || "?" };
+  const rarity = RARITIES[p.rarity] || RARITIES.common;
   const st = statusLabel(p);
+
   const el = document.createElement("div");
   el.className = "penguin";
+
+  const imgSrc = model ? model.icon : "";
+  const imgAlt = model ? model.name : "нет модели";
+  const placeholder = !model;
+
   el.innerHTML = `
-    <img src="${sp.icon}" alt="${sp.name}" title="${sp.name}">
+    <div class="penguin-model">
+      ${placeholder
+        ? `<div class="model-placeholder">?</div>`
+        : `<img src="${imgSrc}" alt="${imgAlt}" title="${imgAlt}">`}
+    </div>
+    <div class="penguin-meta">
+      <span class="species">${species.name}</span>
+      ${rarity.icon
+        ? `<img class="rarity-badge" src="${rarity.icon}" alt="${rarity.name}" title="${rarity.name}">`
+        : `<span class="rarity-text">${rarity.name}</span>`}
+    </div>
     <div class="lvl">LVL ${p.level}</div>
     <div class="status ${st.cls}" data-until="${st.until || ""}">${st.text}</div>
   `;
@@ -66,7 +84,7 @@ window.renderPlayers = function (players) {
   }
 };
 
-// Тикер: раз в секунду обновляет тексты статусов с обратным отсчётом
+// Тикер таймеров
 setInterval(() => {
   document.querySelectorAll(".status[data-until]").forEach(el => {
     const until = Number(el.dataset.until);

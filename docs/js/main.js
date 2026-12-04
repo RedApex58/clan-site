@@ -1,4 +1,4 @@
-const { API, SPECIES_KEYS } = window;
+const { API, SPECIES_KEYS, MODEL_KEYS, RARITY_KEYS } = window;
 
 // ---------- Модалка входа ----------
 function openLoginModal() {
@@ -22,13 +22,34 @@ window.openEditModal = function (player) {
     penguins.forEach((p, i) => {
       const row = document.createElement("div");
       row.className = "edit-row";
+
+      // модель
+      const modelOptions = MODEL_KEYS.map(k =>
+        `<option value="${k}" ${p.model === k ? "selected" : ""}>${window.MODELS[k].name}</option>`
+      ).join("");
+
+      // класс
+      const speciesOptions = SPECIES_KEYS.map(k =>
+        `<option value="${k}" ${p.species === k ? "selected" : ""}>${window.SPECIES[k].name}</option>`
+      ).join("");
+
+      // рарность
+      const rarityOptions = RARITY_KEYS.map(k =>
+        `<option value="${k}" ${(p.rarity || "common") === k ? "selected" : ""}>${window.RARITIES[k].name}</option>`
+      ).join("");
+
       row.innerHTML = `
-        <select data-i="${i}" data-f="species">
-          ${SPECIES_KEYS.map(k =>
-            `<option value="${k}" ${p.species === k ? "selected" : ""}>${window.SPECIES[k].name}</option>`
-          ).join("")}
+        <select data-i="${i}" data-f="model">
+          <option value="">— модель —</option>
+          ${modelOptions}
         </select>
-        <input type="number" min="1" max="999" value="${p.level}" data-i="${i}" data-f="level">
+        <select data-i="${i}" data-f="species">
+          ${speciesOptions}
+        </select>
+        <select data-i="${i}" data-f="rarity">
+          ${rarityOptions}
+        </select>
+        <input type="number" min="1" max="999" value="${p.level}" data-i="${i}" data-f="level" title="Уровень">
         <select data-i="${i}" data-f="status">
           <option value="free"     ${p.status === "free"     ? "selected" : ""}>Свободен</option>
           <option value="resting"  ${p.status === "resting"  ? "selected" : ""}>Отдыхает</option>
@@ -36,10 +57,10 @@ window.openEditModal = function (player) {
         </select>
         <span class="duration ${p.status === "free" ? "hidden" : ""}">
           <input type="number" min="0" max="999"
-            value="${p.until ? Math.floor((p.until - Date.now()) / 3600000) : 0}"
+            value="${p.until ? Math.max(0, Math.floor((p.until - Date.now()) / 3600000)) : 0}"
             data-i="${i}" data-f="h"> ч
           <input type="number" min="0" max="59"
-            value="${p.until ? Math.floor(((p.until - Date.now()) % 3600000) / 60000) : 0}"
+            value="${p.until ? Math.max(0, Math.floor(((p.until - Date.now()) % 3600000) / 60000)) : 0}"
             data-i="${i}" data-f="m"> мин
         </span>
         <button data-del="${i}" class="del">✕</button>
@@ -54,7 +75,9 @@ window.openEditModal = function (player) {
       add.onclick = () => {
         penguins.push({
           uid: crypto.randomUUID().slice(0, 8),
+          model: "",
           species: SPECIES_KEYS[0],
+          rarity: "common",
           level: 1,
           status: "free",
         });
@@ -70,7 +93,6 @@ window.openEditModal = function (player) {
   }
   redraw();
 
-  // Изменения полей
   body.oninput = (e) => {
     const i = Number(e.target.dataset.i);
     const f = e.target.dataset.f;
@@ -80,6 +102,10 @@ window.openEditModal = function (player) {
       p.level = Math.max(1, Math.min(999, parseInt(e.target.value) || 1));
     } else if (f === "species") {
       p.species = e.target.value;
+    } else if (f === "model") {
+      p.model = e.target.value;
+    } else if (f === "rarity") {
+      p.rarity = e.target.value;
     } else if (f === "status") {
       p.status = e.target.value;
       if (p.status === "free") delete p.until;
@@ -88,7 +114,6 @@ window.openEditModal = function (player) {
     }
   };
 
-  // Удаление
   body.onclick = (e) => {
     const d = e.target.dataset.del;
     if (d !== undefined) {
@@ -102,7 +127,6 @@ window.openEditModal = function (player) {
   modal.classList.remove("hidden");
 
   document.getElementById("edit-save").onclick = async () => {
-    // Финализируем until из полей ч/мин
     penguins.forEach((p, i) => {
       if (p.status !== "free") {
         const hEl = body.querySelector(`[data-i="${i}"][data-f="h"]`);

@@ -78,6 +78,14 @@ function json(data, status = 200) {
 }
 
 // ===== Валидация =====
+const MODELS = [
+  "blacksmith_elite","builder_elite","diver_elite","fisher_elite","guardian_elite",
+  "hunter_elite","navigator_elite","raider_elite","scout_elite","trader_elite",
+  "ancient_alpha","crystal_alpha","cyber","dark_mage","emperor_alpha",
+  "frost_keeper","ghost_alpha","lava","oracle_alpha","storm_alpha",
+];
+const RARITIES = ["common","elite","alpha"];
+
 function validatePenguins(penguins) {
   if (!Array.isArray(penguins)) return "penguins must be array";
   if (penguins.length > MAX_PENGUINS) return `max ${MAX_PENGUINS} penguins`;
@@ -93,6 +101,9 @@ function validatePenguins(penguins) {
     if (p.status !== "free") {
       if (typeof p.until !== "number" || !isFinite(p.until)) return "bad until";
     }
+    // Новые поля — необязательные
+    if (p.model !== undefined && p.model !== "" && !MODELS.includes(p.model)) return "bad model";
+    if (p.rarity !== undefined && !RARITIES.includes(p.rarity)) return "bad rarity";
   }
   return null;
 }
@@ -100,7 +111,9 @@ function validatePenguins(penguins) {
 function sanitizePenguins(penguins) {
   return penguins.map(p => ({
     uid: String(p.uid).slice(0, 32),
+    model: p.model || null,
     species: p.species,
+    rarity: p.rarity || "common",
     level: p.level,
     status: p.status,
     ...(p.status !== "free" ? { until: p.until } : {}),
