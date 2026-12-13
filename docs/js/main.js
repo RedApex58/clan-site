@@ -23,19 +23,16 @@ window.openEditModal = function (player) {
       const row = document.createElement("div");
       row.className = "edit-row";
 
-      // рарность (первична)
       const rarityOptions = RARITY_KEYS.map(k =>
         `<option value="${k}" ${(p.rarity || "common") === k ? "selected" : ""}>${window.RARITIES[k].name}</option>`
       ).join("");
 
-      // модель — только те, что соответствуют выбранной рарности
       const currentRarity = p.rarity || "common";
       const filteredModelKeys = MODEL_KEYS.filter(k => window.MODELS[k].rarity === currentRarity);
       const modelOptions = filteredModelKeys.map(k =>
         `<option value="${k}" ${p.model === k ? "selected" : ""}>${window.MODELS[k].name}</option>`
       ).join("");
 
-      // класс
       const speciesOptions = SPECIES_KEYS.map(k =>
         `<option value="${k}" ${p.species === k ? "selected" : ""}>${window.SPECIES[k].name}</option>`
       ).join("");
@@ -164,6 +161,7 @@ async function init() {
     window.PLAYERS_CACHE = state.players;
     window.renderPlayers(state.players, state.raids);
     renderAdminPanel(state.raids);
+    renderActivityPanel(state.players, state.raids);
   } catch (e) {
     document.getElementById("players").innerHTML =
       `<div class="error">${e.message}</div>`;
@@ -218,6 +216,73 @@ function renderAdminPanel(raids) {
   panel.innerHTML = html;
 
   document.getElementById("new-raid-btn").onclick = () => openRaidModal();
+}
+
+// ---------- Панель «Клановая активность» (read-only, для всех) ----------
+function renderActivityPanel(players, raids) {
+  const panel = document.getElementById("activity-panel");
+  if (!panel) return;
+
+  const now = Date.now();
+  const activeRaids = (raids || []).filter(r => r.until > now);
+
+  // Собираем пингвинов в башне
+  const towerPenguins = [];
+  for (const pl of (players || [])) {
+    for (const p of (pl.penguins || [])) {
+      if (p && p.status === "tower") {
+        towerPenguins.push({ player: pl, penguin: p });
+      }
+    }
+  }
+
+  let html = `<div class="activity-title">Клановая активность</div>`;
+
+  // Рейды
+  if (activeRaids.length) {
+    html += `<div class="activity-section">`;
+    html += `<div class="activity-subtitle">Рейды</div>`;
+    html += `<div class="raid-list">`;
+    for (const r of activeRaids) {
+      const left = r.until - now;
+      const membersText = r.members.map(m => {
+        const pl = (players || []).find(x => x.id === m.playerId);
+        if (!pl) return m.playerId;
+        const peng = (pl.penguins || []).find(p => p && p.uid === m.uid);
+        const modelName = peng && peng.model && window.MODELS[peng.model]
+          ? window.MODELS[peng.model].name
+          : "?";
+        return `${pl.name} (${modelName})`;
+      }).join(", ");
+      html += `<div class="raid-item">
+        <span class="raid-name">${r.name || "Рейд"}</span>
+        <span class="raid-members">${membersText}</span>
+        <span class="raid-left">${fmt(left)}</span>
+      </div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  // Башня
+  if (towerPenguins.length) {
+    html += `<div class="activity-section">`;
+    html += `<div class="activity-subtitle">Башня (${towerPenguins.length}/10)</div>`;
+    html += `<div class="tower-list">`;
+    for (const { player, penguin } of towerPenguins) {
+      const modelName = penguin.model && window.MODELS[penguin.model]
+        ? window.MODELS[penguin.model].name
+        : "?";
+      html += `<span class="tower-item">${player.name} (${modelName})</span>`;
+    }
+    html += `</div></div>`;
+  }
+
+  // Пусто
+  if (!activeRaids.length && !towerPenguins.length) {
+    html += `<div class="activity-empty">Активности нет</div>`;
+  }
+
+  panel.innerHTML = html;
 }
 
 // ---------- Модалка создания рейда ----------
