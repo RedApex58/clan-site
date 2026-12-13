@@ -10,6 +10,7 @@ function fmt(ms) {
 
 function statusLabel(p) {
   if (p.status === "free") return { text: "Свободен", cls: "free" };
+  if (p.status === "tower") return { text: "В башне", cls: "tower" };
   const left = p.until - Date.now();
   if (left <= 0) return { text: "Свободен", cls: "free" };
   let base = "Отдыхает";

@@ -13,7 +13,7 @@ const PLAYERS = [
 ];
 
 const SPECIES = ["warrior","ranger","mystic","support","protector"];
-const STATUSES = ["free","resting","training","busy"];
+const STATUSES = ["free","resting","training","busy","tower"];
 const MAX_PENGUINS = 20;
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 дней
 const ALLOWED_ORIGIN = "https://redapex58.github.io";
@@ -106,7 +106,7 @@ function validatePenguins(penguins) {
     if (!SPECIES.includes(p.species)) return "bad species";
     if (!Number.isInteger(p.level) || p.level < 1 || p.level > 999) return "bad level";
     if (!STATUSES.includes(p.status)) return "bad status";
-    if (p.status !== "free") {
+    if (p.status !== "free" && p.status !== "tower") {
       if (typeof p.until !== "number" || !isFinite(p.until)) return "bad until";
     }
     // Новые поля — необязательные
@@ -124,7 +124,7 @@ function sanitizePenguins(penguins) {
     rarity: p.rarity || "common",
     level: p.level,
     status: p.status,
-    ...(p.status !== "free" ? { until: p.until } : {}),
+    ...(p.status !== "free" && p.status !== "tower" ? { until: p.until } : {}),
   }));
 }
 
@@ -221,6 +221,28 @@ export default {
         if (text.length > 32 * 1024) return json({ error: "too large" }, 413);
         let body;
         try { body = JSON.parse(text); } catch { return json({ error: "bad json" }, 400); }
+
+        // Проверка лимита башни: не больше 10 по клану и не больше 1 от игрока
+        const towerCountInPayload = (body.penguins || []).filter(p => p && p.status === "tower").length;
+        if (towerCountInPayload > 1) {
+          return json({ error: "max 1 tower penguin per player" }, 400);
+        }
+        if (towerCountInPayload === 1) {
+          let totalTower = 0;
+          for (const pl of PLAYERS) {
+            if (pl.id === playerId) continue;
+            const raw = await env.CLAN_KV.get(`player:${pl.id}`);
+            if (raw) {
+              try {
+                const data = JSON.parse(raw);
+                totalTower += (data.penguins || []).filter(p => p && p.status === "tower").length;
+              } catch {}
+            }
+          }
+          if (totalTower >= 10) {
+            return json({ error: "tower is full (max 10 in clan)" }, 400);
+          }
+        }
 
         const err = validatePenguins(body.penguins);
         if (err) return json({ error: err }, 400);

@@ -56,8 +56,9 @@ window.openEditModal = function (player) {
           <option value="free"     ${p.status === "free"     ? "selected" : ""}>Свободен</option>
           <option value="resting"  ${p.status === "resting"  ? "selected" : ""}>Отдыхает</option>
           <option value="training" ${p.status === "training" ? "selected" : ""}>На тренировке</option>
+          <option value="tower"    ${p.status === "tower"    ? "selected" : ""}>В башне</option>
         </select>
-        <span class="duration ${p.status === "free" ? "hidden" : ""}">
+        <span class="duration ${(p.status === "free" || p.status === "tower") ? "hidden" : ""}">
           <input type="number" min="0" max="999"
             value="${p.until ? Math.max(0, Math.floor((p.until - Date.now()) / 3600000)) : 0}"
             data-i="${i}" data-f="h"> ч
@@ -115,7 +116,7 @@ window.openEditModal = function (player) {
       redraw();
     } else if (f === "status") {
       p.status = e.target.value;
-      if (p.status === "free") delete p.until;
+      if (p.status === "free" || p.status === "tower") delete p.until;
       else if (!p.until) p.until = Date.now() + 60 * 60 * 1000;
       redraw();
     }
@@ -135,7 +136,7 @@ window.openEditModal = function (player) {
 
   document.getElementById("edit-save").onclick = async () => {
     penguins.forEach((p, i) => {
-      if (p.status !== "free") {
+      if (p.status !== "free" && p.status !== "tower") {
         const hEl = body.querySelector(`[data-i="${i}"][data-f="h"]`);
         const mEl = body.querySelector(`[data-i="${i}"][data-f="m"]`);
         if (hEl && mEl) {
