@@ -16,7 +16,7 @@ const SPECIES = ["warrior","ranger","mystic","support","protector"];
 const STATUSES = ["free","resting","training","busy"];
 const MAX_PENGUINS = 10;
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 дней
-const ALLOWED_ORIGIN = "https://redapex58.github.io"; // ← заменить позже
+const ALLOWED_ORIGIN = "https://redapex58.github.io";
 
 // ===== Утилиты =====
 const enc = new TextEncoder();
@@ -79,12 +79,20 @@ function json(data, status = 200) {
 
 // ===== Валидация =====
 const MODELS = [
+  // Elite
   "blacksmith_elite","builder_elite","diver_elite","fisher_elite","guardian_elite",
   "hunter_elite","navigator_elite","raider_elite","scout_elite","trader_elite",
+  // Alpha
   "ancient_alpha","crystal_alpha","cyber","dark_mage","emperor_alpha",
   "frost_keeper","ghost_alpha","lava","oracle_alpha","storm_alpha",
+  // Eternal
+  "ancient_eternal","crystal_eternal","emperor_eternal","flame_eternal","frost_eternal",
+  "ghost_eternal","moon_eternal","oracle_eternal","storm_eternal","void_eternal",
+  // Infinity
+  "abyss_inf","celestial_inf","cosmic_inf","genesis_inf","nova_inf",
+  "oblivion_inf","prism_inf","quantum_inf","rift_inf","titan_inf",
 ];
-const RARITIES = ["common","elite","alpha"];
+const RARITIES = ["common","elite","alpha","eternal","infinity"];
 
 function validatePenguins(penguins) {
   if (!Array.isArray(penguins)) return "penguins must be array";
@@ -132,70 +140,70 @@ export default {
 
     try {
       // GET /api/players (оставляем для совместимости)
-if (request.method === "GET" && path === "/api/players") {
-  const out = [];
-  for (const pl of PLAYERS) {
-    const raw = await env.CLAN_KV.get(`player:${pl.id}`);
-    let penguins = [];
-    if (raw) {
-      try { penguins = JSON.parse(raw).penguins || []; } catch {}
-    }
-    out.push({ id: pl.id, name: pl.name, penguins });
-  }
-  return json(out);
-}
+      if (request.method === "GET" && path === "/api/players") {
+        const out = [];
+        for (const pl of PLAYERS) {
+          const raw = await env.CLAN_KV.get(`player:${pl.id}`);
+          let penguins = [];
+          if (raw) {
+            try { penguins = JSON.parse(raw).penguins || []; } catch {}
+          }
+          out.push({ id: pl.id, name: pl.name, penguins });
+        }
+        return json(out);
+      }
 
-// GET /api/state — игроки + рейды
-if (request.method === "GET" && path === "/api/state") {
-  const players = [];
-  for (const pl of PLAYERS) {
-    const raw = await env.CLAN_KV.get(`player:${pl.id}`);
-    let penguins = [];
-    if (raw) {
-      try { penguins = JSON.parse(raw).penguins || []; } catch {}
-    }
-    players.push({ id: pl.id, name: pl.name, penguins });
-  }
-  const raidsRaw = await env.CLAN_KV.get("raids");
-  let raids = [];
-  if (raidsRaw) {
-    try { raids = JSON.parse(raidsRaw) || []; } catch {}
-  }
-  return json({ players, raids });
-}
+      // GET /api/state — игроки + рейды
+      if (request.method === "GET" && path === "/api/state") {
+        const players = [];
+        for (const pl of PLAYERS) {
+          const raw = await env.CLAN_KV.get(`player:${pl.id}`);
+          let penguins = [];
+          if (raw) {
+            try { penguins = JSON.parse(raw).penguins || []; } catch {}
+          }
+          players.push({ id: pl.id, name: pl.name, penguins });
+        }
+        const raidsRaw = await env.CLAN_KV.get("raids");
+        let raids = [];
+        if (raidsRaw) {
+          try { raids = JSON.parse(raidsRaw) || []; } catch {}
+        }
+        return json({ players, raids });
+      }
 
       // POST /api/login
-if (request.method === "POST" && path === "/api/login") {
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body.playerId !== "string" || typeof body.code !== "string") {
-    return json({ error: "bad request" }, 400);
-  }
+      if (request.method === "POST" && path === "/api/login") {
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body.playerId !== "string" || typeof body.code !== "string") {
+          return json({ error: "bad request" }, 400);
+        }
 
-  // Вход админа: playerId === "admin", код = код p1 (60120)
-  if (body.playerId === "admin") {
-    const adminHash = env.CODE_HASH_P1;
-    if (!adminHash) return json({ error: "invalid credentials" }, 401);
-    const calcHash = await sha256Hex(env.SALT + body.code);
-    if (calcHash !== adminHash) return json({ error: "invalid credentials" }, 401);
-    const token = await issueToken(env, "admin");
-    return json({ token, playerId: "admin", role: "admin" });
-  }
+        // Вход админа: playerId === "admin", код = код p1 (60120)
+        if (body.playerId === "admin") {
+          const adminHash = env.CODE_HASH_P1;
+          if (!adminHash) return json({ error: "invalid credentials" }, 401);
+          const calcHash = await sha256Hex(env.SALT + body.code);
+          if (calcHash !== adminHash) return json({ error: "invalid credentials" }, 401);
+          const token = await issueToken(env, "admin");
+          return json({ token, playerId: "admin", role: "admin" });
+        }
 
-  // Обычный вход игрока
-  const player = PLAYERS.find(p => p.id === body.playerId);
-  if (!player) return json({ error: "invalid credentials" }, 401);
+        // Обычный вход игрока
+        const player = PLAYERS.find(p => p.id === body.playerId);
+        if (!player) return json({ error: "invalid credentials" }, 401);
 
-  const storedHash = env[`CODE_HASH_${player.id.toUpperCase()}`];
-  if (!storedHash) return json({ error: "invalid credentials" }, 401);
+        const storedHash = env[`CODE_HASH_${player.id.toUpperCase()}`];
+        if (!storedHash) return json({ error: "invalid credentials" }, 401);
 
-  const calcHash = await sha256Hex(env.SALT + body.code);
-  if (calcHash !== storedHash) return json({ error: "invalid credentials" }, 401);
+        const calcHash = await sha256Hex(env.SALT + body.code);
+        if (calcHash !== storedHash) return json({ error: "invalid credentials" }, 401);
 
-  const token = await issueToken(env, player.id);
-  return json({ token, playerId: player.id, role: "player" });
-}
+        const token = await issueToken(env, player.id);
+        return json({ token, playerId: player.id, role: "player" });
+      }
 
-            // POST /api/players/:id
+      // POST /api/players/:id
       const m = path.match(/^\/api\/players\/(p\d{1,2})$/);
       if (request.method === "POST" && m) {
         const playerId = m[1];

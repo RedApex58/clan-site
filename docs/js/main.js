@@ -23,8 +23,15 @@ window.openEditModal = function (player) {
       const row = document.createElement("div");
       row.className = "edit-row";
 
-      // модель
-      const modelOptions = MODEL_KEYS.map(k =>
+      // рарность (первична)
+      const rarityOptions = RARITY_KEYS.map(k =>
+        `<option value="${k}" ${(p.rarity || "common") === k ? "selected" : ""}>${window.RARITIES[k].name}</option>`
+      ).join("");
+
+      // модель — только те, что соответствуют выбранной рарности
+      const currentRarity = p.rarity || "common";
+      const filteredModelKeys = MODEL_KEYS.filter(k => window.MODELS[k].rarity === currentRarity);
+      const modelOptions = filteredModelKeys.map(k =>
         `<option value="${k}" ${p.model === k ? "selected" : ""}>${window.MODELS[k].name}</option>`
       ).join("");
 
@@ -33,21 +40,16 @@ window.openEditModal = function (player) {
         `<option value="${k}" ${p.species === k ? "selected" : ""}>${window.SPECIES[k].name}</option>`
       ).join("");
 
-      // рарность
-      const rarityOptions = RARITY_KEYS.map(k =>
-        `<option value="${k}" ${(p.rarity || "common") === k ? "selected" : ""}>${window.RARITIES[k].name}</option>`
-      ).join("");
-
       row.innerHTML = `
+        <select data-i="${i}" data-f="rarity">
+          ${rarityOptions}
+        </select>
         <select data-i="${i}" data-f="model">
           <option value="">— модель —</option>
           ${modelOptions}
         </select>
         <select data-i="${i}" data-f="species">
           ${speciesOptions}
-        </select>
-        <select data-i="${i}" data-f="rarity">
-          ${rarityOptions}
         </select>
         <input type="number" min="1" max="999" value="${p.level}" data-i="${i}" data-f="level" title="Уровень">
         <select data-i="${i}" data-f="status">
@@ -106,6 +108,11 @@ window.openEditModal = function (player) {
       p.model = e.target.value;
     } else if (f === "rarity") {
       p.rarity = e.target.value;
+      // если текущая модель не соответствует новой рарности — сбросить
+      if (p.model && window.MODELS[p.model] && window.MODELS[p.model].rarity !== p.rarity) {
+        p.model = "";
+      }
+      redraw();
     } else if (f === "status") {
       p.status = e.target.value;
       if (p.status === "free") delete p.until;
