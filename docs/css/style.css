@@ -229,3 +229,20 @@ body {
   flex: 1;
   padding: 4px;
 }
+
+/* ===== Название рейда ===== */
+.raid-name-row {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.raid-name-row input {
+  padding: 4px 8px;
+  margin-left: 6px;
+  width: 260px;
+  max-width: 60vw;
+}
+.raid-name {
+  font-weight: 700;
+  color: #ce93d8;
+  min-width: 100px;
+}

@@ -16,6 +16,7 @@ const SPECIES = ["warrior","ranger","mystic","support","protector"];
 const STATUSES = ["free","resting","training","busy","tower"];
 const MAX_PENGUINS = 20;
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 дней
+const REST_AFTER_RAID_MS = 19 * 60 * 60 * 1000; // 19 часов
 const ALLOWED_ORIGIN = "https://redapex58.github.io";
 
 // ===== Утилиты =====
@@ -109,7 +110,6 @@ function validatePenguins(penguins) {
     if (p.status !== "free" && p.status !== "tower") {
       if (typeof p.until !== "number" || !isFinite(p.until)) return "bad until";
     }
-    // Новые поля — необязательные
     if (p.model !== undefined && p.model !== null && p.model !== "" && !MODELS.includes(p.model)) return "bad model";
     if (p.rarity !== undefined && !RARITIES.includes(p.rarity)) return "bad rarity";
   }
@@ -153,23 +153,58 @@ export default {
         return json(out);
       }
 
-      // GET /api/state — игроки + рейды
+      // GET /api/state — игроки + рейды + миграция истёкших рейдов в resting 19ч
       if (request.method === "GET" && path === "/api/state") {
-        const players = [];
+        // Читаем всех игроков
+        const playersMap = new Map();
         for (const pl of PLAYERS) {
           const raw = await env.CLAN_KV.get(`player:${pl.id}`);
           let penguins = [];
           if (raw) {
             try { penguins = JSON.parse(raw).penguins || []; } catch {}
           }
-          players.push({ id: pl.id, name: pl.name, penguins });
+          playersMap.set(pl.id, { id: pl.id, name: pl.name, penguins });
         }
+
+        // Читаем рейды
         const raidsRaw = await env.CLAN_KV.get("raids");
         let raids = [];
         if (raidsRaw) {
           try { raids = JSON.parse(raidsRaw) || []; } catch {}
         }
-        return json({ players, raids });
+
+        // Миграция: истёкшие рейды → resting на 19ч для их участников
+        const now = Date.now();
+        const activeRaids = [];
+        const dirtyPlayers = new Set();
+
+        for (const raid of raids) {
+          if (raid.until > now) {
+            activeRaids.push(raid);
+            continue;
+          }
+          for (const mem of (raid.members || [])) {
+            const pl = playersMap.get(mem.playerId);
+            if (!pl) continue;
+            const peng = (pl.penguins || []).find(p => p && p.uid === mem.uid);
+            if (!peng) continue;
+            peng.status = "resting";
+            peng.until = now + REST_AFTER_RAID_MS;
+            dirtyPlayers.add(mem.playerId);
+          }
+        }
+
+        for (const pid of dirtyPlayers) {
+          const pl = playersMap.get(pid);
+          if (!pl) continue;
+          await env.CLAN_KV.put(`player:${pid}`, JSON.stringify(pl));
+        }
+
+        if (activeRaids.length !== raids.length) {
+          await env.CLAN_KV.put("raids", JSON.stringify(activeRaids));
+        }
+
+        return json({ players: [...playersMap.values()], raids: activeRaids });
       }
 
       // POST /api/login
@@ -179,7 +214,6 @@ export default {
           return json({ error: "bad request" }, 400);
         }
 
-        // Вход админа: playerId === "admin", код = код p1 (60120)
         if (body.playerId === "admin") {
           const adminHash = env.CODE_HASH_P1;
           if (!adminHash) return json({ error: "invalid credentials" }, 401);
@@ -189,7 +223,6 @@ export default {
           return json({ token, playerId: "admin", role: "admin" });
         }
 
-        // Обычный вход игрока
         const player = PLAYERS.find(p => p.id === body.playerId);
         if (!player) return json({ error: "invalid credentials" }, 401);
 
@@ -269,7 +302,7 @@ export default {
         let body;
         try { body = JSON.parse(text); } catch { return json({ error: "bad json" }, 400); }
 
-        const { members, hours, minutes } = body;
+        const { members, hours, minutes, name } = body;
         if (!Array.isArray(members) || members.length === 0) {
           return json({ error: "members required" }, 400);
         }
@@ -296,8 +329,13 @@ export default {
           seenPlayers.add(mem.playerId);
         }
 
+        const raidName = (typeof name === "string" && name.trim().length > 0)
+          ? name.trim().slice(0, 40)
+          : "Рейд";
+
         const raid = {
           id: "r_" + crypto.randomUUID().slice(0, 8),
+          name: raidName,
           createdAt: Date.now(),
           until: Date.now() + totalMs,
           members: members.map(mem => ({ playerId: mem.playerId, uid: mem.uid })),

@@ -109,7 +109,6 @@ window.openEditModal = function (player) {
       p.model = e.target.value;
     } else if (f === "rarity") {
       p.rarity = e.target.value;
-      // если текущая модель не соответствует новой рарности — сбросить
       if (p.model && window.MODELS[p.model] && window.MODELS[p.model].rarity !== p.rarity) {
         p.model = "";
       }
@@ -179,7 +178,8 @@ async function init() {
     loginBtn.onclick = openLoginModal;
   }
 }
-// ---------- Админ-панель: активные рейды + кнопка «Новый рейд» ----------
+
+// ---------- Админ-панель ----------
 function renderAdminPanel(raids) {
   const panel = document.getElementById("admin-panel");
   if (!panel) return;
@@ -205,7 +205,7 @@ function renderAdminPanel(raids) {
         return pl ? pl.name : m.playerId;
       }).join(", ");
       html += `<div class="raid-item">
-        <span class="raid-id">${r.id}</span>
+        <span class="raid-name">${r.name || "Рейд"}</span>
         <span class="raid-members">${membersText}</span>
         <span class="raid-left">${fmt(left)}</span>
       </div>`;
@@ -225,7 +225,6 @@ async function openRaidModal() {
   const modal = document.getElementById("raid-modal");
   const body = document.getElementById("raid-body");
 
-  // Загружаем актуальное состояние (игроки + рейды)
   let state;
   try {
     state = await API.loadState();
@@ -254,7 +253,7 @@ async function openRaidModal() {
 
     for (const p of pl.penguins) {
       const key = `${pl.id}:${p.uid}`;
-      if (busyUids.has(key)) continue; // уже в рейде — пропускаем
+      if (busyUids.has(key)) continue;
       const modelName = p.model && window.MODELS[p.model] ? window.MODELS[p.model].name : "?";
       const opt = document.createElement("option");
       opt.value = p.uid;
@@ -292,8 +291,9 @@ async function openRaidModal() {
       alert("Укажи длительность больше 0");
       return;
     }
+    const name = (document.getElementById("raid-name")?.value || "").trim();
     try {
-      await API.createRaid(members, h, m);
+      await API.createRaid(members, h, m, name);
       modal.classList.add("hidden");
       init();
     } catch (e) {
