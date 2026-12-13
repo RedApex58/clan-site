@@ -70,7 +70,7 @@ window.openEditModal = function (player) {
       body.appendChild(row);
     });
 
-    if (penguins.length < 10) {
+    if (penguins.length < 20) {
       const add = document.createElement("button");
       add.className = "add-btn";
       add.textContent = "+ Добавить пингвина";
@@ -90,7 +90,7 @@ window.openEditModal = function (player) {
 
     const counter = document.createElement("div");
     counter.className = "counter";
-    counter.textContent = `Пингвинов: ${penguins.length}/10`;
+    counter.textContent = `Пингвинов: ${penguins.length}/20`;
     body.appendChild(counter);
   }
   redraw();
