@@ -289,3 +289,60 @@ body {
   padding: 3px 8px;
   border-radius: 6px;
 }
+
+/* ===== Рейды из Google Таблицы ===== */
+#raids-sheet {
+  margin-top: 16px;
+}
+
+.raids-total {
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.raids-total strong {
+  color: #ffd166;
+  font-size: 16px;
+}
+
+.raids-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.raids-table th,
+.raids-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.raids-table th {
+  font-weight: 600;
+  color: #9fb3c8;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.raids-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.raids-table td:last-child {
+  text-align: right;
+  font-weight: 600;
+  color: #7ee787;
+  white-space: nowrap;
+}
+
+.raids-loading {
+  padding: 8px 0;
+  color: #9fb3c8;
+  font-size: 13px;
+}

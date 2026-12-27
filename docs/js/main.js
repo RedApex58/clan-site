@@ -200,7 +200,13 @@ function renderAdminPanel(raids) {
       const left = r.until - now;
       const membersText = r.members.map(m => {
         const pl = (window.PLAYERS_CACHE || []).find(x => x.id === m.playerId);
-        return pl ? pl.name : m.playerId;
+        if (!pl) return m.playerId;
+        const peng = (pl.penguins || []).find(p => p && p.uid === m.uid);
+        const modelName = peng && peng.model && window.MODELS[peng.model]
+          ? window.MODELS[peng.model].name
+          : "?";
+        const lvl = peng ? peng.level : "?";
+        return `${pl.name} (${modelName}, LVL ${lvl})`;
       }).join(", ");
       html += `<div class="raid-item">
         <span class="raid-name">${r.name || "Рейд"}</span>
@@ -252,7 +258,8 @@ function renderActivityPanel(players, raids) {
         const modelName = peng && peng.model && window.MODELS[peng.model]
           ? window.MODELS[peng.model].name
           : "?";
-        return `${pl.name} (${modelName})`;
+        const lvl = peng ? peng.level : "?";
+        return `${pl.name} (${modelName}, LVL ${lvl})`;
       }).join(", ");
       html += `<div class="raid-item">
         <span class="raid-name">${r.name || "Рейд"}</span>
@@ -272,7 +279,7 @@ function renderActivityPanel(players, raids) {
       const modelName = penguin.model && window.MODELS[penguin.model]
         ? window.MODELS[penguin.model].name
         : "?";
-      html += `<span class="tower-item">${player.name} (${modelName})</span>`;
+      html += `<span class="tower-item">${player.name} (${modelName}, LVL ${penguin.level})</span>`;
     }
     html += `</div></div>`;
   }
@@ -283,6 +290,67 @@ function renderActivityPanel(players, raids) {
   }
 
   panel.innerHTML = html;
+
+  // Рейды из Google Таблицы (загружаем асинхронно)
+  renderRaidsFromSheet(panel);
+}
+
+// ---------- Рейды из Google Таблицы ----------
+async function renderRaidsFromSheet(panel) {
+  // Создаём контейнер, если ещё нет
+  let box = document.getElementById("raids-sheet");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "raids-sheet";
+    box.className = "activity-section";
+    panel.appendChild(box);
+  }
+
+  box.innerHTML = `<div class="activity-subtitle">Рейды (из таблицы)</div><div class="raids-loading">Загрузка…</div>`;
+
+  try {
+    const { last5, totalNet } = await API.loadRaids();
+
+    if (!last5 || !last5.length) {
+      box.innerHTML = `<div class="activity-subtitle">Рейды (из таблицы)</div><div class="activity-empty">Пока нет событий</div>`;
+      return;
+    }
+
+    const rows = last5.map(e => `
+      <tr>
+        <td>${e.date}</td>
+        <td>${e.type}</td>
+        <td>${e.details}</td>
+        <td>${e.contributions}</td>
+        <td>${e.spend}</td>
+        <td>${e.outcome}</td>
+        <td>${e.balance.toLocaleString("ru-RU")}</td>
+      </tr>
+    `).join("");
+
+    box.innerHTML = `
+      <div class="activity-subtitle">Рейды (из таблицы)</div>
+      <div class="raids-total">
+        Всего заработано чистыми: <strong>${totalNet.toLocaleString("ru-RU")}</strong>
+      </div>
+      <table class="raids-table">
+        <thead>
+          <tr>
+            <th>Дата</th>
+            <th>Тип</th>
+            <th>Подробнее</th>
+            <th>Взносы</th>
+            <th>Траты</th>
+            <th>Исход</th>
+            <th>Баланс</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  } catch (e) {
+    box.innerHTML = `<div class="activity-subtitle">Рейды (из таблицы)</div><div class="error">Ошибка загрузки: ${e.message}</div>`;
+  }
 }
 
 // ---------- Модалка создания рейда ----------

@@ -18,6 +18,7 @@ const MAX_PENGUINS = 20;
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 дней
 const REST_AFTER_RAID_MS = 19 * 60 * 60 * 1000; // 19 часов
 const ALLOWED_ORIGIN = "https://redapex58.github.io";
+const RAIDS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT-9DonhFhngySLKlUX6BuUqwIwbsxo9HvvJxHFTwaMR7QTUGF_xnGm-Tur3WWs8qj3h91hZXLx5l4w/pub?gid=144373067&single=true&output=csv";
 
 // ===== Утилиты =====
 const enc = new TextEncoder();
@@ -128,6 +129,67 @@ function sanitizePenguins(penguins) {
   }));
 }
 
+// ===== Google Sheets: рейды =====
+function parseCSV(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; }
+        else inQuotes = false;
+      } else cell += ch;
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else if (ch === "\r") { /* skip */ }
+      else cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+function toNumber(v) {
+  if (v == null) return 0;
+  const s = String(v).replace(/\s/g, "").replace(",", ".").replace(/[^\d.\-]/g, "");
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+
+async function loadRaidsFromSheet() {
+  const r = await fetch(RAIDS_CSV_URL, { cf: { cacheTtl: 60 } });
+  if (!r.ok) throw new Error("sheet fetch failed: " + r.status);
+  const csv = await r.text();
+  const rows = parseCSV(csv);
+  if (rows.length < 2) return { last5: [], totalNet: 0 };
+
+  const dataRows = rows.slice(1).filter(r => r.some(c => String(c).trim() !== ""));
+
+  // A=0 Дата, B=1 Тип, C=2 Подробнее, D=3 Взносы,
+  // E=4 Траты, F=5 Исход, G=6 Доходы, H=7 Баланс
+  const events = dataRows.map(r => ({
+    date: (r[0] || "").trim(),
+    type: (r[1] || "").trim(),
+    details: (r[2] || "").trim(),
+    contributions: (r[3] || "").trim(),
+    spend: (r[4] || "").trim(),
+    outcome: (r[5] || "").trim(),
+    income: (r[6] || "").trim(),
+    balance: toNumber(r[7]),
+  }));
+
+  const last5 = events.slice(-5).reverse();
+  const totalNet = events.reduce((s, e) => s + e.balance, 0);
+
+  return { last5, totalNet };
+}
+
 // ===== Роутер =====
 export default {
   async fetch(request, env) {
@@ -151,6 +213,16 @@ export default {
           out.push({ id: pl.id, name: pl.name, penguins });
         }
         return json(out);
+      }
+
+      // GET /api/raids — данные из Google Таблицы (статистика)
+      if (request.method === "GET" && path === "/api/raids") {
+        try {
+          const data = await loadRaidsFromSheet();
+          return json(data);
+        } catch (e) {
+          return json({ error: "sheet unavailable", detail: String(e) }, 502);
+        }
       }
 
       // GET /api/state — игроки + рейды + миграция истёкших рейдов в resting 19ч

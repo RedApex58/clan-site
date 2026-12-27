@@ -40,6 +40,12 @@ window.API = {
     return r.json();
   },
 
+  async loadRaids() {
+    const r = await fetch(`${API_BASE}/api/raids`);
+    if (!r.ok) throw new Error("Не удалось загрузить рейды");
+    return r.json();
+  },
+
   async createRaid(members, hours, minutes, name) {
     const r = await fetch(`${API_BASE}/api/raids`, {
       method: "POST",
