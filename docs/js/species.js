@@ -8,7 +8,7 @@ window.SPECIES = {
 };
 window.SPECIES_KEYS = Object.keys(window.SPECIES);
 
-// 40 моделей пингвинов (10 elite + 10 alpha + 10 eternal + 10 infinity)
+// 44 модели пингвинов (11 elite + 11 alpha + 11 eternal + 11 infinity)
 window.MODELS = {
   // Elite
   blacksmith_elite: { name: "Blacksmith", rarity: "elite", icon: "icons/models/blacksmith_elite.png" },
@@ -21,6 +21,7 @@ window.MODELS = {
   raider_elite:     { name: "Raider",     rarity: "elite", icon: "icons/models/raider_elite.png" },
   scout_elite:      { name: "Scout",      rarity: "elite", icon: "icons/models/scout_elite.png" },
   trader_elite:     { name: "Trader",     rarity: "elite", icon: "icons/models/trader_elite.png" },
+  garland_elite:    { name: "Garland",    rarity: "elite", icon: "icons/models/garland_elite.png" },
 
   // Alpha
   ancient_alpha:    { name: "Ancient",    rarity: "alpha", icon: "icons/models/ancient_alpha.png" },
@@ -33,6 +34,7 @@ window.MODELS = {
   lava:             { name: "Lava",       rarity: "alpha", icon: "icons/models/lava.png" },
   oracle_alpha:     { name: "Oracle",     rarity: "alpha", icon: "icons/models/oracle_alpha.png" },
   storm_alpha:      { name: "Storm",      rarity: "alpha", icon: "icons/models/storm_alpha.png" },
+  firework_alpha:   { name: "Firework",   rarity: "alpha", icon: "icons/models/firework_alpha.png" },
 
   // Eternal
   ancient_eternal:  { name: "Ancient",    rarity: "eternal", icon: "icons/models/ancient_eternal.png" },
@@ -45,6 +47,7 @@ window.MODELS = {
   oracle_eternal:   { name: "Oracle",     rarity: "eternal", icon: "icons/models/oracle_eternal.png" },
   storm_eternal:    { name: "Storm",      rarity: "eternal", icon: "icons/models/storm_eternal.png" },
   void_eternal:     { name: "Void",       rarity: "eternal", icon: "icons/models/void_eternal.png" },
+  aurora_eternal:   { name: "Aurora",     rarity: "eternal", icon: "icons/models/aurora_eternal.png" },
 
   // Infinity
   abyss_inf:        { name: "Abyss",      rarity: "infinity", icon: "icons/models/abyss_inf.png" },
@@ -57,6 +60,7 @@ window.MODELS = {
   quantum_inf:      { name: "Quantum",    rarity: "infinity", icon: "icons/models/quantum_inf.png" },
   rift_inf:         { name: "Rift",       rarity: "infinity", icon: "icons/models/rift_inf.png" },
   titan_inf:        { name: "Titan",      rarity: "infinity", icon: "icons/models/titan_inf.png" },
+  frostfest_infinity:{ name: "Frostfest", rarity: "infinity", icon: "icons/models/frostfest_infinity.png" },
 };
 window.MODEL_KEYS = Object.keys(window.MODELS);
 

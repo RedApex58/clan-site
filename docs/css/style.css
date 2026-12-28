@@ -346,3 +346,12 @@ body {
   color: #9fb3c8;
   font-size: 13px;
 }
+
+/* ===== Цвет баланса ===== */
+.raids-table td.balance-negative {
+  color: #ff6b6b;
+}
+
+.raids-table td.balance-positive {
+  color: #7ee787;
+}

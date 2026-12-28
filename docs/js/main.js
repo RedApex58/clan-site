@@ -316,17 +316,20 @@ async function renderRaidsFromSheet(panel) {
       return;
     }
 
-    const rows = last5.map(e => `
-      <tr>
-        <td>${e.date}</td>
-        <td>${e.type}</td>
-        <td>${e.details}</td>
-        <td>${e.contributions}</td>
-        <td>${e.spend}</td>
-        <td>${e.outcome}</td>
-        <td>${e.balance.toLocaleString("ru-RU")}</td>
-      </tr>
-    `).join("");
+    const rows = last5.map(e => {
+      const balanceClass = e.balance < 0 ? "balance-negative" : "balance-positive";
+      return `
+        <tr>
+          <td>${e.date}</td>
+          <td>${e.type}</td>
+          <td>${e.details}</td>
+          <td>${e.contributions}</td>
+          <td>${e.spend}</td>
+          <td>${e.outcome}</td>
+          <td class="${balanceClass}">${e.balance.toLocaleString("ru-RU")}</td>
+        </tr>
+      `;
+    }).join("");
 
     box.innerHTML = `
       <div class="activity-subtitle">Рейды (из таблицы)</div>

@@ -84,15 +84,19 @@ const MODELS = [
   // Elite
   "blacksmith_elite","builder_elite","diver_elite","fisher_elite","guardian_elite",
   "hunter_elite","navigator_elite","raider_elite","scout_elite","trader_elite",
+  "garland_elite",
   // Alpha
   "ancient_alpha","crystal_alpha","cyber","dark_mage","emperor_alpha",
   "frost_keeper","ghost_alpha","lava","oracle_alpha","storm_alpha",
+  "firework_alpha",
   // Eternal
   "ancient_eternal","crystal_eternal","emperor_eternal","flame_eternal","frost_eternal",
   "ghost_eternal","moon_eternal","oracle_eternal","storm_eternal","void_eternal",
+  "aurora_eternal",
   // Infinity
   "abyss_inf","celestial_inf","cosmic_inf","genesis_inf","nova_inf",
   "oblivion_inf","prism_inf","quantum_inf","rift_inf","titan_inf",
+  "frostfest_infinity",
 ];
 const RARITIES = ["common","elite","alpha","eternal","infinity"];
 
