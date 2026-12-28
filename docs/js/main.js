@@ -295,6 +295,14 @@ function renderActivityPanel(players, raids) {
   renderRaidsFromSheet(panel);
 }
 
+// ---------- Цвет исхода ----------
+function outcomeColorClass(outcome) {
+  const o = String(outcome || "").trim().toLowerCase();
+  if (o === "успех") return "outcome-success";
+  if (o === "провал") return "outcome-fail";
+  return "";
+}
+
 // ---------- Рейды из Google Таблицы ----------
 async function renderRaidsFromSheet(panel) {
   // Создаём контейнер, если ещё нет
@@ -318,6 +326,7 @@ async function renderRaidsFromSheet(panel) {
 
     const rows = last5.map(e => {
       const balanceClass = e.balance < 0 ? "balance-negative" : "balance-positive";
+      const outcomeClass = outcomeColorClass(e.outcome);
       return `
         <tr>
           <td>${e.date}</td>
@@ -325,7 +334,7 @@ async function renderRaidsFromSheet(panel) {
           <td>${e.details}</td>
           <td>${e.contributions}</td>
           <td>${e.spend}</td>
-          <td>${e.outcome}</td>
+          <td class="${outcomeClass}">${e.outcome}</td>
           <td class="${balanceClass}">${e.balance.toLocaleString("ru-RU")}</td>
         </tr>
       `;

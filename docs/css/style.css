@@ -355,3 +355,14 @@ body {
 .raids-table td.balance-positive {
   color: #7ee787;
 }
+
+/* ===== Цвет исхода ===== */
+.raids-table td.outcome-success {
+  color: #7ee787;
+  font-weight: 600;
+}
+
+.raids-table td.outcome-fail {
+  color: #ff6b6b;
+  font-weight: 600;
+}
